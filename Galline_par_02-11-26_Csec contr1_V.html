@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="it"> <!--Galline_par_02-11-26 - layout rinnovato-->
+<head>
+<title>Galline</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%94%3C/text%3E%3C/svg%3E">
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<style>
+	:root{
+		--paper:#F3F5F2; --surface:#FFFFFF; --ink:#18221D; --muted:#5E6B64; --line:#DCE2DD;
+		--moss:#2F6B4F;  --on-moss:#FFFFFF;
+		--dawn:#E3A008;  --on-dawn:#18221D;
+		--dusk:#3D4B8F;  --on-dusk:#FFFFFF;
+		--stop:#B83227;  --on-stop:#FFFFFF;
+	}
+	@media (prefers-color-scheme: dark){
+		:root{
+			--paper:#121815; --surface:#1B2420; --ink:#E9EEEA; --muted:#9AA8A0; --line:#2C3832;
+			--moss:#5BB88A;  --on-moss:#0E1F17;
+			--dawn:#F0B429;  --on-dawn:#18221D;
+			--dusk:#8D9BE8;  --on-dusk:#10162E;
+			--stop:#E5675B;  --on-stop:#2A0B08;
+		}
+	}
+	*{box-sizing:border-box}
+	[hidden]{display:none !important}
+	html{-webkit-text-size-adjust:100%}
+	body{
+		margin:0; background:var(--paper); color:var(--ink);
+		font:1rem/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+		-webkit-tap-highlight-color:transparent;
+	}
+	.app{
+		max-width:30rem; margin:0 auto; display:grid; gap:1rem;
+		padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right))
+		        max(1.5rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));
+	}
+	.vista{display:grid; gap:1rem}
+	h1{margin:0; font-size:1.375rem; line-height:1.2; font-weight:700}
+	h2{margin:0; font-size:.9375rem; font-weight:600; color:var(--muted)}
+
+	/* Stato connessioni */
+	.stati{display:flex; gap:.5rem}
+	.chip{
+		flex:1; min-width:0; display:flex; align-items:center; gap:.625rem;
+		padding:.5rem .75rem; background:var(--surface);
+		border:1px solid var(--line); border-radius:12px;
+	}
+	.chip i{width:.625rem; height:.625rem; border-radius:50%; background:var(--muted); flex:none}
+	.chip[data-ok="true"] i{background:var(--moss)}
+	.chip div{display:grid; line-height:1.2}
+	.chip b{font-size:.9375rem}
+	.chip output{font-size:.8125rem; color:var(--muted)}
+
+	/* Card */
+	.card{
+		background:var(--surface); border:1px solid var(--line);
+		border-radius:18px; padding:1rem;
+	}
+	.testa{display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:.5rem}
+
+	/* Porta */
+	.stato-porta{display:flex; align-items:center; gap:.875rem; margin-bottom:1rem}
+	.stato-porta i{width:1rem; height:1rem; border-radius:50%; background:var(--line); flex:none}
+	.stato-porta i[data-dir="open"]{background:var(--dawn)}
+	.stato-porta i[data-dir="closed"]{background:var(--dusk)}
+	.stato-porta .lab{display:block; font-size:.875rem; color:var(--muted)}
+	#comandi{display:block; font-size:2rem; line-height:1.1; font-weight:700; overflow-wrap:anywhere}
+	.comandi{display:grid; grid-template-columns:1fr 1fr; gap:.75rem}
+	.comandi .stop{grid-column:1 / -1}
+
+	/* Pulsanti */
+	button{
+		font:inherit; font-weight:600; border:0; cursor:pointer; touch-action:manipulation;
+		min-height:3rem; padding:0 1rem; border-radius:14px;
+		transition:transform .08s ease, filter .15s ease;
+	}
+	button:active{transform:scale(.97); filter:brightness(.92)}
+	.grande{min-height:4.5rem; font-size:1.25rem; border-radius:18px}
+	.piccolo{min-height:2.5rem; font-size:.9375rem; padding:0 .875rem}
+	.apri{background:var(--dawn); color:var(--on-dawn)}
+	.chiudi{background:var(--dusk); color:var(--on-dusk)}
+	.stop{background:var(--stop); color:var(--on-stop); min-height:3.5rem; font-size:1.0625rem}
+	.prim{background:var(--moss); color:var(--on-moss)}
+	.sec{background:var(--surface); color:var(--ink); border:1px solid var(--line)}
+	button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--moss); outline-offset:2px}
+
+	/* Orari previsti */
+	.modo{
+		font-size:.8125rem; font-weight:600; padding:.25rem .75rem; border-radius:99px;
+		background:var(--paper); border:1px solid var(--line);
+	}
+	.modo[data-modo="auto"]{background:var(--moss); color:var(--on-moss); border-color:transparent}
+	.letture.due{grid-template-columns:1fr 1fr}
+	.due dd{font-size:1.5rem}
+	.riepilogo .letture{gap:0 .5rem}
+	.riepilogo .letture > div{padding:.75rem 0}
+	.riepilogo .letture > div:nth-child(n+3){border-top:1px solid var(--line)}
+	.riepilogo .letture > div:nth-child(-n+2){padding-top:0}
+	.modo{display:inline-block}
+	.agg-stato{display:block; margin-top:.75rem; font-size:.875rem; color:var(--muted)}
+	.agg-stato:empty{display:none}
+	.azioni{
+		display:grid; grid-template-columns:1fr 1fr; gap:.75rem;
+		margin-top:.25rem; padding-top:1rem; border-top:1px solid var(--line);
+	}
+	.pt{display:inline-block; width:.5rem; height:.5rem; border-radius:50%; margin-right:.375rem; vertical-align:middle}
+	.pt.a{background:var(--dawn)}
+	.pt.c{background:var(--dusk)}
+
+	/* Letture */
+	.letture{display:grid; grid-template-columns:repeat(3,1fr); gap:.5rem; margin:0}
+	.letture dt{font-size:.8125rem; color:var(--muted)}
+	.letture dd{margin:0; font-size:1.375rem; font-weight:650; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+
+	/* Parametri */
+	.riga{display:flex; align-items:center; justify-content:space-between; gap:1rem; min-height:3.25rem}
+	.riga + .riga{border-top:1px solid var(--line)}
+	.riga > :last-child{flex:none}
+	select,
+	input[type=time],
+	input[type=text]{
+		font:inherit; font-size:1rem; font-variant-numeric:tabular-nums;
+		min-height:2.75rem; padding:0 .625rem; color:var(--ink);
+		background:var(--paper); border:1px solid var(--line); border-radius:10px;
+	}
+	input[type=time],input[type=text]{width:7rem; text-align:right}
+	input[readonly]{background:transparent; border-color:transparent; font-weight:650}
+	.nome-prog{display:block; margin-top:.25rem; font-size:.9375rem; font-weight:600; overflow-wrap:anywhere}
+	.sw{
+		appearance:none; -webkit-appearance:none; position:relative; flex:none;
+		width:3rem; height:1.75rem; margin:0; border-radius:99px;
+		background:var(--line); cursor:pointer; transition:background .15s ease;
+	}
+	.sw::after{
+		content:""; position:absolute; top:.2rem; left:.2rem;
+		width:1.35rem; height:1.35rem; border-radius:50%; background:#fff;
+		transition:transform .15s ease;
+	}
+	.sw:checked{background:var(--moss)}
+	.sw:checked::after{transform:translateX(1.25rem)}
+	.barra{
+		position:sticky; bottom:0; z-index:2;
+		display:grid; grid-template-columns:1fr 1fr; gap:.75rem;
+		margin:0 -1rem; padding:.75rem 1rem calc(.75rem + env(safe-area-inset-bottom));
+		background:var(--paper); border-top:1px solid var(--line);
+	}
+	@media (prefers-reduced-motion: reduce){
+		*{transition:none !important}
+	}
+</style>
+</head>
+<body onload="connette()"> <!--Esegue la connessione-->
+<main class="app">
+
+	<!-- ===== Vista principale ===== -->
+	<div id="vista_princ" class="vista">
+		<h1>Porta del pollaio</h1>
+
+		<div class="stati">
+			<div class="chip" id="chip_broker" data-ok="false">
+				<i></i>
+				<div><b>MQTT</b><output id="broker">non connesso</output></div>
+			</div>
+			<div class="chip" id="chip_esp" data-ok="false">
+				<i></i>
+				<div><b>ESP</b><output id="esp">non connesso</output></div>
+			</div>
+		</div>
+
+		<section class="card" aria-label="Comandi porta">
+			<div class="stato-porta">
+				<i id="dot_porta" data-dir=""></i>
+				<div>
+					<span class="lab">Porta</span>
+					<output id="comandi" aria-live="polite">–</output>
+				</div>
+			</div>
+			<div class="comandi">
+				<button type="button" class="grande apri" onclick="apertura()">Apri</button>
+				<button type="button" class="grande chiudi" onclick="chiusura()">Chiudi</button>
+				<button type="button" class="stop" onclick="stop()">Stop</button>
+			</div>
+		</section>
+
+		<section class="card riepilogo" aria-label="Riepilogo">
+			<dl class="letture due">
+				<div><dt>Ora</dt><dd><output id="ore">–</output></dd></div>
+				<div><dt>Modalità</dt><dd><output id="prev_modo" class="modo" data-modo="">–</output></dd></div>
+				<div><dt>Temp. ambiente</dt><dd><output id="temp">–</output></dd></div>
+				<div><dt>Temp. CPU</dt><dd><output id="t_cpu">–</output></dd></div>
+				<div><dt><i class="pt a"></i>Apre alle</dt><dd><output id="prev_apre">–</output></dd></div>
+				<div><dt><i class="pt c"></i>Chiude alle</dt><dd><output id="prev_chiude">–</output></dd></div>
+			</dl>
+			<div class="azioni">
+				<button type="button" class="sec" onclick="richiestaTemp()">Aggiorna</button>
+				<button type="button" class="sec" id="modifica" onclick="pParam()">Parametri</button>
+			</div>
+			<output id="agg_stato" class="agg-stato" aria-live="polite"></output>
+		</section>
+	</div>
+
+	<!-- ===== Parametri ===== -->
+	<div id="div_par" class="vista" hidden>
+		<h1>Parametri</h1>
+
+		<section class="card">
+			<div class="riga">
+				<label for="manAuto">Modalità</label>
+				<select id="manAuto" onchange="aggMenu()">
+					<option value="auto">Automatico</option>
+					<option value="manu">Manuale</option>
+				</select>
+			</div>
+		</section>
+
+		<div id="par_AT_auto" class="vista" hidden>
+			<section class="card">
+				<h2>Alba</h2>
+				<div class="riga">
+					<label for="autoOreAlba">Ora alba</label>
+					<input type="time" id="autoOreAlba" readonly>
+				</div>
+				<div class="riga">
+					<label for="autoCorrAlba">Correzione (minuti)</label>
+					<input type="text" id="autoCorrAlba" oninput="albaAuto()" autocomplete="off">
+				</div>
+				<div class="riga">
+					<label for="autoOreApe">Apre alle</label>
+					<input type="time" id="autoOreApe" readonly>
+				</div>
+			</section>
+			<section class="card">
+				<h2>Tramonto</h2>
+				<div class="riga">
+					<label for="autoOreTram">Ora tramonto</label>
+					<input type="time" id="autoOreTram" readonly>
+				</div>
+				<div class="riga">
+					<label for="autoCorrTram">Correzione (minuti)</label>
+					<input type="text" id="autoCorrTram" oninput="tramAuto()" autocomplete="off">
+				</div>
+				<div class="riga">
+					<label for="autoOreChi">Chiude alle</label>
+					<input type="time" id="autoOreChi" readonly>
+				</div>
+			</section>
+		</div>
+
+		<div id="par_AT_manu" hidden>
+			<section class="card">
+				<h2>Orari</h2>
+				<div class="riga">
+					<label for="ore_ap_mod">Apre alle</label>
+					<input type="time" id="ore_ap_mod">
+				</div>
+				<div class="riga">
+					<label for="ore_ch_mod">Chiude alle</label>
+					<input type="time" id="ore_ch_mod">
+				</div>
+			</section>
+		</div>
+
+		<section class="card">
+			<h2>Durata</h2>
+			<div class="riga">
+				<label for="mil_ap_mod">Apertura (secondi)</label>
+				<input type="text" id="mil_ap_mod" inputmode="decimal" autocomplete="off">
+			</div>
+			<div class="riga">
+				<label for="mil_ch_mod">Chiusura (secondi)</label>
+				<input type="text" id="mil_ch_mod" inputmode="decimal" autocomplete="off">
+			</div>
+		</section>
+
+		<section class="card">
+			<h2>Notifiche</h2>
+			<label class="riga"><span>Apertura</span><input type="checkbox" class="sw" id="ape_noti"></label>
+			<label class="riga"><span>Chiusura</span><input type="checkbox" class="sw" id="chi_noti"></label>
+			<label class="riga"><span>Extracorsa</span><input type="checkbox" class="sw" id="extra_noti"></label>
+		</section>
+
+		<section class="card">
+			<h2>Programma</h2>
+			<output id="programma" class="nome-prog">–</output>
+		</section>
+
+		<div class="barra">
+			<button type="button" class="sec" id="pul_annulla" onclick="pAnnulla()">Annulla</button>
+			<button type="button" class="prim" id="pul_salva" onclick="pSalva()">Salva</button>
+		</div>
+	</div>
+
+</main>
+
+<script>
+	const $ = id => document.getElementById(id);
+
+	//---Impostazione broker-------------------------------
+	//---https://www.hivemq.com/mqtt-cloud-broker/
+	let client;
+	let ClusterURL = "6a80c715d2c749acad129ea202fd573a.s1.eu.hivemq.cloud";
+	let user = 'osopensare';
+	let psw = 'Hivemq26!@yahoo.it';
+	let porta = 8884;
+
+	//---Variabili-----------------------------------------------
+	let stato = "";
+	let autoOreAlbaAtt;
+	let autoCorrAlbaAtt;
+	let autoOreTramAtt;
+	let autoCorrTramAtt;
+	let ore_ap_att;
+	let ore_ch_att;
+	let mil_ap_att;
+	let mil_ch_att;
+	let notiAP = 0;
+	let notiCH = 0;
+	let notiEX = 0;
+	let voceAvvio = "auto";
+	let statoSalvato = "auto";
+	let modoNoto = false; // vero dopo il primo valore ricevuto o salvato
+
+	//---Aiuti grafici-------------------------------------------
+	function connStato(id, ok){
+		$(id).value = ok ? "CONNESSO" : "non connesso";
+		$("chip_" + id).dataset.ok = ok;
+	}
+	function vista(nome){ // "princ" oppure "par"
+		$("vista_princ").hidden = (nome !== "princ");
+		$("div_par").hidden = (nome !== "par");
+		window.scrollTo(0, 0);
+	}
+	function tocco(){
+		if (navigator.vibrate) navigator.vibrate(25);
+	}
+
+	//---Connessione al broker-----------------------------
+	function connette(){
+		client = mqtt.connect('wss://' + ClusterURL + ':' + porta + '/mqtt', {
+			username: user,
+			password: psw
+		});
+		client.on('connect', function(){  //Broker connesso
+			connStato("broker", true);
+			sottoscrivi();                  //Sottoscrizione topic
+			client.publish("HE/statoAPP", "1");  //Invia stato all'ESP
+		});
+		client.on('close', function(){ connStato("broker", false); });
+		client.on('error', function(error){ console.log(error); });
+		//---Chiamato ad ogni messaggio arrivato--------------------
+		client.on('message', function(topic, message){
+			messaggi(topic, message.toString()); //Gestisce i messaggi
+		});
+		avvio();
+	}
+
+	//---Sottoscrive tutti i topic, comunicazione con ESP------
+	function sottoscrivi(){
+		client.subscribe("EH/statoESP");
+		client.subscribe("EH/statoPORTA");
+		client.subscribe("EH/apertura");
+		client.subscribe("EH/chiusura");
+		client.subscribe("EH/stop");
+
+		client.subscribe("EH/oreAP");
+		client.subscribe("EH/oreCH");
+		client.subscribe("EH/milAP");
+		client.subscribe("EH/milCH");
+
+		client.subscribe("EH/apeNoti");
+		client.subscribe("EH/chiNoti");
+		client.subscribe("EH/extraNoti");
+
+		client.subscribe("EH/ore");
+		client.subscribe("EH/temperatura");
+		client.subscribe("EH/tempCPU");
+
+		client.subscribe("EH/programma");
+
+		client.subscribe("EH/auto_manu");
+		client.subscribe("EH/alba_ore");
+		client.subscribe("EH/tram_ore");
+		client.subscribe("EH/alba_corr");
+		client.subscribe("EH/tram_corr");
+	}
+
+	//---Viste----------------------------------------------------
+	function avvio(){
+		vista("princ");
+		$("manAuto").value = voceAvvio;
+		aggiornaPrevisti();
+	}
+	function aggMenu(){
+		const auto = ($("manAuto").value === "auto");
+		$("par_AT_auto").hidden = !auto;
+		$("par_AT_manu").hidden = auto;
+	}
+	function pParam(){
+		$("manAuto").value = statoSalvato; // Ripristina l'ultimo stato confermato
+		aggMenu();
+		vista("par");
+		albaAuto();
+		tramAuto();
+	}
+	function pAnnulla(){
+		avvio();
+	}
+
+	//---Salvataggio parametri -------------------------------------
+	function pubNoti(topic, id, precedente){
+		const attuale = $(id).checked;
+		if (precedente != attuale){
+			client.publish(topic, attuale ? '1' : '0');
+		}
+		return attuale;
+	}
+	function pSalva(){
+		statoSalvato = $("manAuto").value; // Salva pos. menu
+		modoNoto = true;
+		client.publish("HE/auto_manu", statoSalvato);
+
+		const auto_Corr_Alba = $("autoCorrAlba").value.trim();
+		const auto_Corr_Tram = $("autoCorrTram").value.trim();
+		const ap_mod = $("ore_ap_mod").value;
+		const ch_mod = $("ore_ch_mod").value;
+		const ta_mod = secondiInMs($("mil_ap_mod").value); // in ms, "" se non valido
+		const tc_mod = secondiInMs($("mil_ch_mod").value);
+
+		if (auto_Corr_Alba != autoCorrAlbaAtt) client.publish("HE/alba_corr", auto_Corr_Alba);
+		if (auto_Corr_Tram != autoCorrTramAtt) client.publish("HE/tram_corr", auto_Corr_Tram);
+		if (ap_mod != ore_ap_att) client.publish("HE/oreAPmod", ap_mod);
+		if (ch_mod != ore_ch_att) client.publish("HE/oreCHmod", ch_mod);
+		if (ta_mod !== "" && ta_mod != mil_ap_att) client.publish("HE/milAPmod", ta_mod);
+		if (tc_mod !== "" && tc_mod != mil_ch_att) client.publish("HE/milCHmod", tc_mod);
+
+		// aggiorna i valori locali, cosi gli orari previsti sono subito corretti
+		autoCorrAlbaAtt = auto_Corr_Alba; autoCorrTramAtt = auto_Corr_Tram;
+		ore_ap_att = ap_mod; ore_ch_att = ch_mod;
+		if (ta_mod !== "") mil_ap_att = ta_mod;
+		if (tc_mod !== "") mil_ch_att = tc_mod;
+
+		notiAP = pubNoti("HE/apeNoti", "ape_noti", notiAP);
+		notiCH = pubNoti("HE/chiNoti", "chi_noti", notiCH);
+		notiEX = pubNoti("HE/extraNoti", "extra_noti", notiEX);
+
+		avvio();
+	}
+
+	//---Messaggi in arrivo dal codice arduino---
+	function messaggi(topic, m){
+		messaggiBase(topic, m);
+		if (richiestaT){
+			if (topic in NOMI_LETTURE){
+				ricevuti.add(topic);
+				if (ricevuti.size === 3){ clearTimeout(timerAgg); esitoAgg(); }
+			} else {
+				altriTopic.add(topic);
+			}
+		}
+		aggiornaPrevisti();
+	}
+	function messaggiBase(topic, m){
+		switch (topic){
+			case "EH/statoPORTA":
+				connStato("esp", true);
+				stato = "CONNESSO";
+				$("comandi").value = m;
+				$("dot_porta").dataset.dir = /apert/i.test(m) ? "open" : /chius/i.test(m) ? "closed" : "";
+				break;
+
+			case "EH/alba_ore":  autoOreAlbaAtt = m;  $("autoOreAlba").value = m; break;
+			case "EH/alba_corr": autoCorrAlbaAtt = m; $("autoCorrAlba").value = m; break;
+			case "EH/tram_ore":  autoOreTramAtt = m;  $("autoOreTram").value = m; break;
+			case "EH/tram_corr": autoCorrTramAtt = m; $("autoCorrTram").value = m; break;
+
+			case "EH/oreAP": ore_ap_att = m; $("ore_ap_mod").value = m; break;
+			case "EH/oreCH": ore_ch_att = m; $("ore_ch_mod").value = m; break;
+			case "EH/milAP": mil_ap_att = m; $("mil_ap_mod").value = msInSecondi(m); break;
+			case "EH/milCH": mil_ch_att = m; $("mil_ch_mod").value = msInSecondi(m); break;
+
+			case "EH/apeNoti":   notiAP = (m == '1'); $("ape_noti").checked = notiAP; break;
+			case "EH/chiNoti":   notiCH = (m == '1'); $("chi_noti").checked = notiCH; break;
+			case "EH/extraNoti": notiEX = (m == '1'); $("extra_noti").checked = notiEX; break;
+
+			case "EH/ore":         $("ore").value = m; break;
+			case "EH/temperatura": $("temp").value = m; break;
+			case "EH/tempCPU":     $("t_cpu").value = m; break;
+			case "EH/programma":   $("programma").value = m; break;
+
+			case "EH/auto_manu": {
+				const valore = m.trim();
+				if (valore !== "auto" && valore !== "manu") return;
+				statoSalvato = valore;
+				modoNoto = true;
+				$("manAuto").value = statoSalvato;
+				break;
+			}
+		}
+	}
+
+	//---Conversione millisecondi <-> secondi (l'ESP lavora in ms)---
+	function msInSecondi(ms){
+		const n = parseFloat(ms);
+		return Number.isFinite(n) ? String(+(n / 1000).toFixed(3)).replace(".", ",") : "";
+	}
+	function secondiInMs(sec){
+		const n = parseFloat(String(sec).replace(",", "."));
+		return (Number.isFinite(n) && n >= 0) ? String(Math.round(n * 1000)) : "";
+	}
+
+	//---Orari previsti nella vista principale---------------------
+	function aggiornaPrevisti(){
+		const modo = $("prev_modo");
+		if (!modoNoto){
+			modo.value = "–"; modo.dataset.modo = "";
+			$("prev_apre").value = "–"; $("prev_chiude").value = "–";
+			return;
+		}
+		const auto = (statoSalvato === "auto");
+		const apre = auto ? calcolaNuovoOrario(autoOreAlbaAtt, parseInt(autoCorrAlbaAtt)) : ore_ap_att;
+		const chiude = auto ? calcolaNuovoOrario(autoOreTramAtt, parseInt(autoCorrTramAtt)) : ore_ch_att;
+		$("prev_apre").value = apre || "–";
+		$("prev_chiude").value = chiude || "–";
+		modo.value = auto ? "Automatico" : "Manuale";
+		modo.dataset.modo = statoSalvato;
+	}
+
+	//---Calcolo orari apertura/chiusura da alba/tramonto-------
+	function albaAuto(){
+		$("autoOreApe").value = calcolaNuovoOrario($("autoOreAlba").value, parseInt($("autoCorrAlba").value));
+	}
+	function tramAuto(){
+		$("autoOreChi").value = calcolaNuovoOrario($("autoOreTram").value, parseInt($("autoCorrTram").value));
+	}
+	function calcolaNuovoOrario(inputTime, aggMinuti){
+		if (!Number.isFinite(aggMinuti)) aggMinuti = 0;
+		if (!inputTime) return ""; // campo time vuoto: svuota il risultato
+		const [oreStr, minutiStr] = inputTime.split(':'); // "HH:MM"
+		let minutiTotali = parseInt(oreStr, 10) * 60 + parseInt(minutiStr, 10) + aggMinuti;
+		minutiTotali = ((minutiTotali % 1440) + 1440) % 1440; // resta nelle 24 ore
+		const hh = String(Math.floor(minutiTotali / 60)).padStart(2, '0');
+		const mm = String(minutiTotali % 60).padStart(2, '0');
+		return `${hh}:${mm}`;
+	}
+
+	//---Comandi porta----------------------------------------
+	function apertura(){ tocco(); client.publish("HE/apertura", "apertura"); }
+	function stop(){     tocco(); client.publish("HE/stop", "stop"); }
+	function chiusura(){ tocco(); client.publish("HE/chiusura", "chiusura"); }
+	// Richiesta ora/temperature con controllo diagnostico della risposta
+	const NOMI_LETTURE = {"EH/ore": "ora", "EH/temperatura": "temp. ambiente", "EH/tempCPU": "temp. CPU"};
+	let richiestaT = 0;
+	let ricevuti = new Set();
+	let altriTopic = new Set(); // topic diversi da ora/temperature arrivati nella finestra
+	let timerAgg;
+	function richiestaTemp(){
+		const st = $("agg_stato");
+		if (!client || !client.connected){
+			st.value = "MQTT non connesso: richiesta non inviata";
+			return;
+		}
+		ricevuti = new Set();
+		altriTopic = new Set();
+		richiestaT = Date.now();
+		client.publish("HE/rich_temp", "1");
+		st.value = "Richiesta inviata, attendo la risposta dell’ESP…";
+		clearTimeout(timerAgg);
+		timerAgg = setTimeout(esitoAgg, 5000);
+	}
+	function esitoAgg(){
+		const topics = Object.keys(NOMI_LETTURE);
+		const arrivati = topics.filter(t => ricevuti.has(t)).map(t => NOMI_LETTURE[t]);
+		const mancano = topics.filter(t => !ricevuti.has(t)).map(t => NOMI_LETTURE[t]);
+		let testo;
+		if (arrivati.length === 0)      testo = "Nessuna risposta dall’ESP entro 5 secondi";
+		else if (mancano.length === 0)  testo = "Aggiornato: ricevuti ora e temperature";
+		else testo = "Risposta parziale. Ricevuti: " + arrivati.join(", ") + ". Mancano: " + mancano.join(", ");
+		if (altriTopic.size) testo += ". Altri topic ricevuti: " + [...altriTopic].join(", ");
+		$("agg_stato").value = testo;
+		richiestaT = 0;
+	}
+</script>
+</body>
+</html>
