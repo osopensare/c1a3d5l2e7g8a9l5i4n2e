@@ -1,4 +1,4 @@
-/*Galline_par02-11.html*/
+/*Galline_par02-11nuovaC_3Val.html*/
 <!DOCTYPE html>
 <html lang="it"> <!--Galline_par_02-11-26 - layout rinnovato-->
 <head>
@@ -49,7 +49,7 @@
 		padding:.5rem .75rem; background:var(--surface);
 		border:1px solid var(--line); border-radius:12px;
 	}
-	.chip i{width:.625rem; height:.625rem; border-radius:50%; background:var(--muted); flex:none}
+	.chip i{width:.625rem; height:.625rem; border-radius:50%; background:var(--stop); flex:none}
 	.chip[data-ok="true"] i{background:var(--moss)}
 	.chip div{display:grid; line-height:1.2}
 	.chip b{font-size:.9375rem}
@@ -148,6 +148,12 @@
 		margin:0 -1rem; padding:.75rem 1rem calc(.75rem + env(safe-area-inset-bottom));
 		background:var(--paper); border-top:1px solid var(--line);
 	}
+	/* Alba e tramonto: tre colonne */
+	.tre{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; margin-top:.5rem; align-items:end}
+	.cella{display:flex; flex-direction:column; justify-content:flex-end; gap:.25rem; min-width:0}
+	.cella label{font-size:.8125rem; line-height:1.2; color:var(--muted)}
+	.cella input[type=time],
+	.cella input[type=text]{width:100%; min-width:0; padding:0 .25rem; text-align:center}
 	@media (prefers-reduced-motion: reduce){
 		*{transition:none !important}
 	}
@@ -220,32 +226,36 @@
 		<div id="par_AT_auto" class="vista" hidden>
 			<section class="card">
 				<h2>Alba</h2>
-				<div class="riga">
-					<label for="autoOreAlba">Ora alba</label>
-					<input type="time" id="autoOreAlba" readonly>
-				</div>
-				<div class="riga">
-					<label for="autoCorrAlba">Correzione (minuti)</label>
-					<input type="text" id="autoCorrAlba" oninput="albaAuto()" autocomplete="off">
-				</div>
-				<div class="riga">
-					<label for="autoOreApe">Apre alle</label>
-					<input type="time" id="autoOreApe" readonly>
+				<div class="tre">
+					<div class="cella">
+						<label for="autoOreAlba">Ora alba</label>
+						<input type="time" id="autoOreAlba" readonly>
+					</div>
+					<div class="cella">
+						<label for="autoCorrAlba">Correzione (min)</label>
+						<input type="text" id="autoCorrAlba" oninput="albaAuto()" autocomplete="off">
+					</div>
+					<div class="cella">
+						<label for="autoOreApe">Apre alle</label>
+						<input type="time" id="autoOreApe" readonly>
+					</div>
 				</div>
 			</section>
 			<section class="card">
 				<h2>Tramonto</h2>
-				<div class="riga">
-					<label for="autoOreTram">Ora tramonto</label>
-					<input type="time" id="autoOreTram" readonly>
-				</div>
-				<div class="riga">
-					<label for="autoCorrTram">Correzione (minuti)</label>
-					<input type="text" id="autoCorrTram" oninput="tramAuto()" autocomplete="off">
-				</div>
-				<div class="riga">
-					<label for="autoOreChi">Chiude alle</label>
-					<input type="time" id="autoOreChi" readonly>
+				<div class="tre">
+					<div class="cella">
+						<label for="autoOreTram">Ora tramonto</label>
+						<input type="time" id="autoOreTram" readonly>
+					</div>
+					<div class="cella">
+						<label for="autoCorrTram">Correzione (min)</label>
+						<input type="text" id="autoCorrTram" oninput="tramAuto()" autocomplete="off">
+					</div>
+					<div class="cella">
+						<label for="autoOreChi">Chiude alle</label>
+						<input type="time" id="autoOreChi" readonly>
+					</div>
 				</div>
 			</section>
 		</div>
@@ -585,3 +595,4 @@
 	}
 </script>
 </body>
+</html>
