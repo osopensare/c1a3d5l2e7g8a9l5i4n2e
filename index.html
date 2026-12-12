@@ -1,6 +1,5 @@
-/*Galline_par02-11nuovaC_3Val.html*/
 <!DOCTYPE html>
-<html lang="it"> <!--Galline_par_02-11-26 - layout rinnovato-->
+<html lang="it"> <!--Galline_par_02-11-26 flespy- layout rinnovato-->
 <head>
 <title>Galline</title>
 <meta charset="utf-8">
@@ -312,10 +311,11 @@
 	//---Impostazione broker-------------------------------
 	//---https://www.hivemq.com/mqtt-cloud-broker/
 	let client;
-	let ClusterURL = "6a80c715d2c749acad129ea202fd573a.s1.eu.hivemq.cloud";
-	let user = 'osopensare';
-	let psw = 'Hivemq26!@yahoo.it';
-	let porta = 8884;
+	let TOKEN = "CSuOBjSRK4S8lQwei2UmPgmbJYPakuXeYLzwlKaQqdKhKvXp79iYkCpZRRmfNZcd";
+	//let ClusterURL = "6a80c715d2c749acad129ea202fd573a.s1.eu.hivemq.cloud";
+	//let user = 'osopensare';
+	//let psw = 'Hivemq26!@yahoo.it';
+	//let porta = 8884;
 
 	//---Variabili-----------------------------------------------
 	let stato = "";
@@ -350,9 +350,12 @@
 
 	//---Connessione al broker-----------------------------
 	function connette(){
-		client = mqtt.connect('wss://' + ClusterURL + ':' + porta + '/mqtt', {
-			username: user,
-			password: psw
+		//client = mqtt.connect('wss://' + ClusterURL + ':' + porta + '/mqtt', {
+			//username: user,
+			//password: psw
+		client = mqtt.connect('wss://mqtt.flespi.io:443', {
+				username: 'FlespiToken ' + TOKEN,
+				clientId: 'webApp_' + Math.random().toString(16).substr(2, 8)	
 		});
 		client.on('connect', function(){  //Broker connesso
 			connStato("broker", true);
@@ -595,4 +598,5 @@
 	}
 </script>
 </body>
+/*Galline_flespi C_3Val.html*/	
 </html>
